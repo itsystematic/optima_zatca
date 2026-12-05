@@ -10,6 +10,7 @@ import frappe
 from frappe import _, get_app_path
 from frappe.utils import get_files_path
 from weasyprint import HTML
+from optima_zatca.zatca.permissions import require_print_permission
 from optima_zatca.zatca.utils import log_and_throw_error
 
 @frappe.whitelist()
@@ -17,6 +18,8 @@ def generate_pdfa3_for_invoice(sales_invoice_name: str):
     """
     Entry point to generate ZATCA-compliant PDF/A-3 for a Sales Invoice.
     """
+    # Outside the try, which would turn a PermissionError into a generic error and an Error Log.
+    require_print_permission("Sales Invoice", sales_invoice_name)
     try:
         generator = ZatcaPDFA3Generator(sales_invoice_name)
         return generator.generate_and_save()
@@ -326,19 +329,23 @@ class ZatcaPDFA3Generator:
         """
         Saves the generated PDF to the File doctype and links it to the Invoice.
         """
-        # Cleanup existing file to avoid duplicates
-        frappe.db.delete("File", {
+        # Replace the earlier PDF/A-3: deleting the File documents (not just their rows) removes
+        # the files from disk too.
+        for old_file in frappe.get_all("File", filters={
             "attached_to_doctype": "Sales Invoice",
             "attached_to_name": self.invoice_name,
             "attached_to_field": "ksa_einv_pdfa3"
-        })
+        }, pluck="name"):
+            frappe.delete_doc("File", old_file, ignore_permissions=True)
 
         file_name = f"{self.invoice_name}_PDFA3.pdf".replace("/", "-")
-        
+
+        # Private: the invoice name makes a public URL guessable. Frappe serves a private file only
+        # to a user who may read the invoice it is attached to.
         saved_file = frappe.get_doc({
             "doctype": "File",
             "file_name": file_name,
-            "is_private": 0,
+            "is_private": 1,
             "content": content,
             "attached_to_doctype": "Sales Invoice",
             "attached_to_name": self.invoice_name,

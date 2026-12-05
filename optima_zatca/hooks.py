@@ -91,6 +91,7 @@ doctype_js = {
 jinja = {
 	"methods": [
 		"optima_zatca.money_in_words.custom_money_in_words",
+		"optima_zatca.optima_zatca.print_format.sales_invoice_controller.zatca_sales_invoice_context",
 	],
 	# "filters": "optima_zatca.utils.jinja_filters"
 }
