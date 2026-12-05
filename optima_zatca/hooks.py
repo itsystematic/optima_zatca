@@ -10,16 +10,19 @@ app_license = "mit"
 
 required_apps = ["erpnext"]
 
+# The ZATCA workspace, home of the module's Sidebar (optima_zatca/sidebar/zatca).
+app_home = "/desk/zatca"
+
 # Each item in the list will be shown as an app in the apps page
-# add_to_apps_screen = [
-# 	{
-# 		"name": "optima_zatca",
-# 		"logo": "/assets/optima_zatca/logo.png",
-# 		"title": "Optima Zatca",
-# 		"route": "/optima_zatca",
-# 		"has_permission": "optima_zatca.api.permission.has_app_permission"
-# 	}
-# ]
+add_to_apps_screen = [
+	{
+		"name": app_name,
+		"logo": "/assets/optima_zatca/images/it-logo.webp",
+		"title": "ZATCA",
+		"route": app_home,
+		"has_permission": "optima_zatca.zatca.permissions.check_app_permission",
+	}
+]
 
 # Includes in <head>
 # ------------------
@@ -91,6 +94,7 @@ doctype_js = {
 jinja = {
 	"methods": [
 		"optima_zatca.money_in_words.custom_money_in_words",
+		"optima_zatca.optima_zatca.print_format.sales_invoice_controller.zatca_sales_invoice_context",
 	],
 	# "filters": "optima_zatca.utils.jinja_filters"
 }

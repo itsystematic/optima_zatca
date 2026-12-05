@@ -6,6 +6,7 @@ import frappe
 from frappe.translate import get_all_translations
 from frappe.utils.jinja_globals import is_rtl
 
+from optima_zatca.zatca.permissions import require_zatca_admin
 from optima_zatca.zatca.setup import default_environment, onboarding_environments
 
 no_cache = 1
@@ -20,6 +21,8 @@ def get_context(context):
 	if frappe.session.data.user_type != "System User":
 		frappe.local.flags.redirect_location = "/"
 		raise frappe.Redirect
+	# The wizard's methods refuse other users; refuse the page too rather than show a wizard that fails.
+	require_zatca_admin()
 
 	# Minting a CSRF token writes the session, and a GET is only committed when asked to.
 	frappe.local.flags.commit = True

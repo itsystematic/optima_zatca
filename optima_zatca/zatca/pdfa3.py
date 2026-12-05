@@ -1,5 +1,6 @@
 import io
 import os
+import re
 import base64
 import mimetypes
 import pikepdf
@@ -8,8 +9,8 @@ from datetime import datetime
 
 import frappe
 from frappe import _, get_app_path
-from frappe.utils import get_files_path
-from weasyprint import HTML
+from frappe.utils import get_files_path, get_url
+from optima_zatca.zatca.permissions import require_print_permission
 from optima_zatca.zatca.utils import log_and_throw_error
 
 @frappe.whitelist()
@@ -17,6 +18,8 @@ def generate_pdfa3_for_invoice(sales_invoice_name: str):
     """
     Entry point to generate ZATCA-compliant PDF/A-3 for a Sales Invoice.
     """
+    # Outside the try, which would turn a PermissionError into a generic error and an Error Log.
+    require_print_permission("Sales Invoice", sales_invoice_name)
     try:
         generator = ZatcaPDFA3Generator(sales_invoice_name)
         return generator.generate_and_save()
@@ -181,18 +184,16 @@ class ZatcaPDFA3Generator:
         # 3. Generate QR Code
         qr_code_src = self._generate_qr_code()
 
-        # 4. Resolve Footer Images (Hardcoded filenames as per requirement)
-        footer_img_1 = self._get_base64_image("sese_footer-2206.png")
-        footer_img_2 = self._get_base64_image("sese_footer-2207.png")
-        footer_img_3 = self._get_base64_image("sese_footer-2208.png")
-
-        # 5. Get the HTML from Frappe
+        # 4. Get the HTML from Frappe. The footer comes from the selected Letter Head (Zatca Main
+        # Settings, else the invoice's), which Frappe renders into the template's `footer`, and
+        # `letter_head` for a format that shows it; without one, the PDF has neither.
         html_content = frappe.get_print(
             doctype=self.invoice.doctype,
             name=self.invoice.name,
             print_format=self.print_settings["print_format"],
             doc=self.invoice,
-            no_letterhead=1, 
+            no_letterhead=0 if letterhead_name else 1,
+            letterhead=letterhead_name,
         )
 
         # 6. The Magic Linker (Replacements)
@@ -204,15 +205,34 @@ class ZatcaPDFA3Generator:
         # Images
         html_content = html_content.replace("__LETTERHEAD_LOGO_PATH__", letterhead_image_src)
         html_content = html_content.replace("__ZATCA_QR_SRC__", qr_code_src)
-        html_content = html_content.replace("__FOOTER_IMG_1__", footer_img_1)
-        html_content = html_content.replace("__FOOTER_IMG_2__", footer_img_2)
-        html_content = html_content.replace("__FOOTER_IMG_3__", footer_img_3)
+        # Letter head and footer images point at /files/...; WeasyPrint has no base URL to fetch them.
+        html_content = self._inline_public_images(html_content)
 
-        # 7. Generate PDF
+        # 7. Generate PDF. Imported here so that a server without WeasyPrint's system libraries
+        # (Pango) can still import this module, and with it the Sales Invoice hooks.
+        from weasyprint import HTML
+
         pdf_bytes = HTML(string=html_content).write_pdf()
         
         return pdf_bytes
     
+    def _inline_public_images(self, html: str) -> str:
+        """Replace the src of every image in the site's public files with a data: URI.
+
+        Only public files: they can be fetched by anyone anyway, while a private file named in a
+        print (an item description, say) must not reach a PDF its reader may not see.
+        """
+        site_url = re.escape(get_url().rstrip("/"))
+        pattern = re.compile(r"""(<img\b[^>]*?\bsrc\s*=\s*)(["'])(?:%s)?(/files/[^"'?#]+)\2""" % site_url, re.I)
+
+        def inline(match):
+            data_uri = self._get_base64_image(match.group(3))
+            if not data_uri:
+                return match.group(0)
+            return f"{match.group(1)}{match.group(2)}{data_uri}{match.group(2)}"
+
+        return pattern.sub(inline, html)
+
     def _get_zatca_xml(self) -> bytes:
         """
         Retrieves the signed XML content from the Optima Zatca Logs.
@@ -326,19 +346,23 @@ class ZatcaPDFA3Generator:
         """
         Saves the generated PDF to the File doctype and links it to the Invoice.
         """
-        # Cleanup existing file to avoid duplicates
-        frappe.db.delete("File", {
+        # Replace the earlier PDF/A-3: deleting the File documents (not just their rows) removes
+        # the files from disk too.
+        for old_file in frappe.get_all("File", filters={
             "attached_to_doctype": "Sales Invoice",
             "attached_to_name": self.invoice_name,
             "attached_to_field": "ksa_einv_pdfa3"
-        })
+        }, pluck="name"):
+            frappe.delete_doc("File", old_file, ignore_permissions=True)
 
         file_name = f"{self.invoice_name}_PDFA3.pdf".replace("/", "-")
-        
+
+        # Private: the invoice name makes a public URL guessable. Frappe serves a private file only
+        # to a user who may read the invoice it is attached to.
         saved_file = frappe.get_doc({
             "doctype": "File",
             "file_name": file_name,
-            "is_private": 0,
+            "is_private": 1,
             "content": content,
             "attached_to_doctype": "Sales Invoice",
             "attached_to_name": self.invoice_name,
