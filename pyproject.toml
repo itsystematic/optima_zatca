@@ -4,7 +4,7 @@ authors = [
     { name = "IT Systematic", email = "sales@itsystematic.com"}
 ]
 description = "App For Zatca Phase Two"
-requires-python = ">=3.10"
+requires-python = ">=3.14,<3.15"
 readme = "README.md"
 dynamic = ["version"]
 dependencies = [
@@ -12,6 +12,9 @@ dependencies = [
     "asn1==2.7.1",
     "qrcode==8.0",
     "pikepdf>=8.0.0",
+    # Imported directly (XML signing, Phase One QR); pinned as Frappe 16 pins PyQRCode.
+    "lxml>=5.0",
+    "PyQRCode~=1.2.1",
 ]
 
 [build-system]
