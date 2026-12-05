@@ -132,3 +132,8 @@ Not Connected,غير مرتبط
 Item Name Too Short,اسم الصنف قصير جدًا
 "Item Tax Template is missing on these rows. Set it on each row, and on the Item or its Item Group for future invoices: {0}","قالب ضريبة الصنف غير محدد في هذه الصفوف. حدّده في كل صف، وفي الصنف أو مجموعة الأصناف للفواتير القادمة: {0}"
 Item Tax Template Missing,قالب ضريبة الصنف غير محدد
+{0} is not a VAT account of {1},{0} ليس من حسابات ضريبة القيمة المضافة للشركة {1}
+You are not permitted to print {0} {1},ليس لديك صلاحية طباعة {0} {1}
+You are not permitted to create or edit {0},ليس لديك صلاحية إنشاء أو تعديل {0}
+ZATCA did not respond within {0} seconds. Please try again later.,لم تستجب هيئة الزكاة والضريبة والجمارك خلال {0} ثانية. يرجى المحاولة لاحقًا.
+ZATCA Timeout,انتهت مهلة الاتصال بهيئة الزكاة والضريبة والجمارك
