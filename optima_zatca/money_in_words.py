@@ -11,8 +11,22 @@ Key differences from Frappe's default:
 - Simplified translation wrapping
 """
 
+from typing import Optional
+
 import frappe
-from frappe.utils import flt, cint, get_number_format_info, in_words, Optional
+from frappe.utils import flt, cint, in_words
+from frappe.utils.number_format import NumberFormat
+
+# What frappe.utils.get_number_format_info, deprecated in Frappe 16, returned for a format it does
+# not know.
+DEFAULT_FRACTION_LENGTH = 2
+
+
+def _fraction_length(number_format: str) -> int:
+    try:
+        return NumberFormat.from_string(number_format).precision
+    except KeyError:
+        return DEFAULT_FRACTION_LENGTH
 
 
 def custom_money_in_words(
@@ -58,7 +72,7 @@ def custom_money_in_words(
         or "#,###.##"
     )
 
-    fraction_length = get_number_format_info(number_format)[2]
+    fraction_length = _fraction_length(number_format)
 
     n = "%.{0}f".format(fraction_length) % number
 

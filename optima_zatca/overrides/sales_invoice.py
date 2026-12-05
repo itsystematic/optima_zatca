@@ -8,9 +8,9 @@ class CustomSalesInvoice(SalesInvoice):
     ADVANCE_PAYMENT_ITEM = "advance payment"
     ADJUSTMENT_TYPES = ["Adjustment", "Final Adjustment"]
     
-    def get_gl_entries(self, warehouse_account=None):
+    def get_gl_entries(self, inventory_account_map=None):
         """Override to add custom prepayment GL entries"""
-        gl_entries = super().get_gl_entries(warehouse_account)
+        gl_entries = super().get_gl_entries(inventory_account_map)
         self.make_custom_prepayment_gl_entries(gl_entries)
         return gl_entries
     
