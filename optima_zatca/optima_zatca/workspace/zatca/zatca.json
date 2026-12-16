@@ -118,7 +118,7 @@
    "description": "Advance payments and the invoices that settle them."
   }
  ],
- "modified": "2025-07-24 10:38:46.819684",
+ "modified": "2026-12-05 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Optima Zatca",
  "name": "ZATCA",
@@ -180,5 +180,7 @@
    "type": "Report"
   }
  ],
- "title": "ZATCA"
+ "standard": 1,
+ "title": "ZATCA",
+ "type": "Workspace"
 }

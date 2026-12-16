@@ -17,6 +17,11 @@ def require_zatca_admin() -> None:
 	frappe.only_for(ZATCA_ADMIN_ROLES, message=True)
 
 
+def check_app_permission() -> bool:
+	"""Whether the apps screen shows ZATCA: to the roles the ZATCA workspace is for."""
+	return frappe.session.user == "Administrator" or not set(ZATCA_ADMIN_ROLES).isdisjoint(frappe.get_roles())
+
+
 def require_print_permission(doctype: str, name: str) -> None:
 	"""Raise PermissionError unless the user may print the document.
 
