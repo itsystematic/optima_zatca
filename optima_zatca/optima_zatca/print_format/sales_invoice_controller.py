@@ -312,13 +312,20 @@ class SalesInvoicePrintContextBuilder:
         return amount
 
 
-@frappe.whitelist()
-def get_context(doc: Document | frappe._dict):
+def zatca_sales_invoice_context(doc: Document | frappe._dict):
     """
     Prepares all data needed for the Sales Invoice print format.
     This moves database queries out of the Jinja template for better performance.
+
+    A Jinja method (hooks.py `jinja.methods`), not a whitelisted one: the template calls it
+    while it renders a document the print view has already checked, and a whitelisted method
+    would hand any logged-in user the customer, address and bank details of any name they pass.
     """
     return SalesInvoicePrintContextBuilder().build(doc)
+
+
+# The old name, for Python callers.
+get_context = zatca_sales_invoice_context
 
 
 def get_invoice_type(customer_tax_id, is_return):

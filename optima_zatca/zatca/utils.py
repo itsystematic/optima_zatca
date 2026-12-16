@@ -252,6 +252,9 @@ def create_qr_code_for_invoice(invoice_id , qrcode_encode):
 @frappe.whitelist()
 def get_prepayment_details(prepayment_invoice: str | None, filters: dict | str | None = None):
     """The prepayment and every earlier one in its chain, newest first."""
+    # Every Prepayment Invoice of the chain, checked before the try, which would turn a
+    # PermissionError into a generic error and an Error Log.
+    _check_prepayment_chain_read(prepayment_invoice)
     try:
         if not prepayment_invoice:
             return []
@@ -283,6 +286,18 @@ def get_prepayment_details(prepayment_invoice: str | None, filters: dict | str |
         )
 
 
+def _check_prepayment_chain_read(prepayment_invoice: str | None) -> None:
+    seen = set()
+    while prepayment_invoice and prepayment_invoice not in seen:
+        seen.add(prepayment_invoice)
+        frappe.has_permission("Prepayment Invoice", "read", prepayment_invoice, throw=True)
+        # The same link get_prepayment_details follows.
+        has_previous, previous = frappe.db.get_value(
+            "Prepayment Invoice", prepayment_invoice, ["has_previous_prepayment", "previous_prepayment_invoice"]
+        )
+        prepayment_invoice = previous if has_previous else None
+
+
 @frappe.whitelist()
 def get_item_details(
 	args: dict | str,
@@ -298,6 +313,13 @@ def get_item_details(
 
 	if isinstance(args, str):
 		args = frappe.parse_json(args)
+
+	# The caller fills a line of a document it is creating or editing: it must be able to do so.
+	doctype = args.get("doctype") or "Sales Invoice"
+	if not (frappe.has_permission(doctype, "create") or frappe.has_permission(doctype, "write")):
+		frappe.throw(
+			_("You are not permitted to create or edit {0}").format(_(doctype)), frappe.PermissionError
+		)
 
 	item_details = erpnext_get_item_details(args, doc, for_validate, overwrite_warehouse)
 

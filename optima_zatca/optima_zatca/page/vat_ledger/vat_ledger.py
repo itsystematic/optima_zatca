@@ -1,12 +1,15 @@
 import frappe
 from frappe import _
 
+from optima_zatca.zatca.permissions import require_gl_read
+
 @frappe.whitelist()
 def get_tax_accounts(company: str | None):
     """Get all tax accounts for the selected company"""
     if not company:
         return []
-    
+
+    require_gl_read(company)
     ksa_vat_settings = frappe.db.get_value("Zatca VAT Setting", {"company": company}, "name")
     
     if not ksa_vat_settings:
@@ -30,9 +33,8 @@ def get_vat_ledger_data(
 ):
     """Get VAT ledger data based on filters"""
     
-    if not company:
-        frappe.throw(_("Company is required"))
-    
+    require_gl_read(company)
+
     if not from_date or not to_date:
         frappe.throw(_("Date range is required"))
     
@@ -46,8 +48,11 @@ def get_vat_ledger_data(
             "chart_data": {"labels": [], "values": []}
         }
     
-    # If specific tax account is selected, filter to that account only
+    # If specific tax account is selected, filter to that account only. It must be one of the
+    # company's VAT accounts: any other account would turn the page into a reader of its ledger.
     if tax_account:
+        if tax_account not in accounts:
+            frappe.throw(_("{0} is not a VAT account of {1}").format(frappe.bold(tax_account), frappe.bold(company)))
         accounts = [tax_account]
     
     # Get data

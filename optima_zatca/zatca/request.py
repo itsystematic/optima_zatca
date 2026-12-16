@@ -61,8 +61,13 @@ def get_base_url(setting=None , endpoint:str=None) -> str :
 
 # ====================================================================================================
 # REQUESTS
-# Only make_post_request turns a network failure into a readable message; the GET and PATCH helpers
-# let the requests exception through.
+# Every call has a timeout: without one a ZATCA outage holds the web worker until the server's own
+# limit kills it, with nothing logged. A timeout or a network failure is logged in the Error Log and
+# thrown as a readable message, the same for POST, GET and PATCH.
+
+
+# (connect, read) in seconds. The read limit is long because clearance can take a while at ZATCA.
+ZATCA_TIMEOUT = (10, 60)
 
 
 def _block_in_tests():
@@ -72,26 +77,33 @@ def _block_in_tests():
         frappe.throw(_("ZATCA requests are blocked while tests run."))
 
 
-def make_post_request(setting, endpoint, header, json_data):
-    _block_in_tests()
+def _send(method: str, setting, endpoint: str, header: dict, json_data):
     url = get_base_url(setting, endpoint)
     try:
-        response = requests.post(url, headers=header, json=json_data)
-        return response
-
-    except Exception as e:
+        return getattr(requests, method)(url, headers=header, json=json_data, timeout=ZATCA_TIMEOUT)
+    except requests.Timeout:
+        frappe.log_error(title=f"ZATCA {endpoint} request timed out", message=frappe.get_traceback())
+        frappe.throw(
+            _("ZATCA did not respond within {0} seconds. Please try again later.").format(sum(ZATCA_TIMEOUT)),
+            title=_("ZATCA Timeout"),
+        )
+    except Exception:
+        frappe.log_error(title=f"ZATCA {endpoint} request failed", message=frappe.get_traceback())
         frappe.throw(_("Zatca Is Not Responding Please Try Again Later"))
+
+
+def make_post_request(setting, endpoint, header, json_data):
+    _block_in_tests()
+    return _send("post", setting, endpoint, header, json_data)
 
 
 def make_get_request(setting , endpoint , header ,json_data) :
     _block_in_tests()
-    url = get_base_url(setting , endpoint)
-
-    return requests.get(url , headers=header , json=json_data)
+    return _send("get", setting, endpoint, header, json_data)
 
 
-def make_patch_request(setting , endpoint , headers , json_data) :
+def make_patch_request(setting , endpoint , header , json_data) :
+    # The parameter is `header`, as api.renew_production_csid passes it; it was `headers`, and the
+    # call reached requests.patch as `header=`, so every certificate renewal raised TypeError.
     _block_in_tests()
-    url = get_base_url(setting , endpoint)
-
-    return requests.patch(url , header=headers , json=json_data)
+    return _send("patch", setting, endpoint, header, json_data)
