@@ -8,6 +8,7 @@ from optima_zatca.zatca import setup
 
 def run_onboarding(settings):
 	with (
+		patch.object(setup, "require_zatca_admin"),
 		patch.object(setup.frappe, "get_doc", return_value=settings),
 		patch.object(setup, "get_csr_identity", return_value={}),
 		patch.object(setup, "GenerateCSR") as generate,
