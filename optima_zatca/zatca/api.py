@@ -4,6 +4,7 @@ import base64
 import frappe
 from frappe import _
 from optima_zatca.zatca.classes.validate import validate_register_data
+from optima_zatca.zatca.permissions import require_zatca_admin
 from optima_zatca.zatca.request import make_post_request , make_patch_request
 
 
@@ -37,7 +38,6 @@ def get_zatca_csid(setting: str, otp: str, csr: str) -> tuple:
     return res.get("requestID"), res.get("binarySecurityToken"), res.get("secret")
 
 
-@frappe.whitelist()
 def get_production_csid(setting: str, binary_security_token: str, secret: str, request_id: str | int) -> dict:
     """Exchange the compliance CSID, identified by its request_id, for the production CSID."""
     auth = base64.b64encode("{0}:{1}".format(binary_security_token,secret).encode()).decode("utf-8")
@@ -127,6 +127,8 @@ def register_company(**kwargs) :
     """
     from optima_zatca.zatca.setup import saving_register_data
 
+    require_zatca_admin()
+
     validate_register_data(**kwargs)
     saving_register_data(**kwargs)
 
@@ -136,6 +138,8 @@ def register_company(**kwargs) :
 @frappe.whitelist()
 def get_companies_registered() :
     from optima_zatca.zatca.setup import get_registered_companies
+
+    require_zatca_admin()
 
     list_of_companies = get_registered_companies()
     return list_of_companies
