@@ -8,7 +8,7 @@ Add to your Print Format:
 #}
 
 {# Initialize context from controller #}
-{% set ctx = frappe.call('optima_zatca.optima_zatca.print_format.sales_invoice_controller.get_context', doc=doc) %}
+{% set ctx = zatca_sales_invoice_context(doc) %}
 
 {# ==================== MACROS ==================== #}
 
