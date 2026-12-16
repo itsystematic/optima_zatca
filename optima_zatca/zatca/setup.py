@@ -20,6 +20,7 @@ from frappe import _
 import json
 import base64
 from optima_zatca.zatca.api import get_zatca_csid , get_production_csid , renew_production_csid
+from optima_zatca.zatca.permissions import require_zatca_admin
 from optima_zatca.zatca.utils import (
     extract_details_from_certificate ,
     make_auth_header_for_request ,
@@ -269,6 +270,8 @@ def add_company_to_zatca(name: str):
     A failure is published on the "zatca" event and logged rather than raised, so the next register
     in the same request still runs.
     """
+    # Outside the try: a refused caller must get the PermissionError, not a "zatca" failure event.
+    require_zatca_admin()
     try:
         settings = frappe.get_doc("Optima Zatca Setting", name)
 
@@ -393,6 +396,7 @@ def renew_production_certificate(setting: str, otp: str, authorization: str, csr
     Needs a fresh OTP, but skips CSR generation and the sample invoices: the form sends the
     setting's stored authorization and CSR.
     """
+    require_zatca_admin()
     response = renew_production_csid(setting ,otp , authorization , csr)
     certificate = base64.b64decode(response.get("binarySecurityToken")).decode("utf-8")
     authorization = make_auth_header_for_request(response.get("binarySecurityToken"), response.get("secret"))
