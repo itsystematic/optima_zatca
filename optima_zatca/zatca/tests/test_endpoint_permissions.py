@@ -1,6 +1,7 @@
 """Every whitelisted method of the app refuses a caller who lacks the right to what it reads or
 writes. Before these checks any logged-in user, a website user included, could call all of them."""
 
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import frappe
@@ -34,6 +35,17 @@ def _make_user(email, roles, user_type="System User"):
 			}
 		).insert(ignore_permissions=True)
 	return email
+
+
+@contextmanager
+def role_checks_on():
+	"""Frappe 15's frappe.only_for lets every user through while in_test is set."""
+	in_test = frappe.flags.in_test
+	frappe.flags.in_test = False
+	try:
+		yield
+	finally:
+		frappe.flags.in_test = in_test
 
 
 class TestEndpointPermissions(FrappeTestCase):
@@ -70,14 +82,15 @@ class TestEndpointPermissions(FrappeTestCase):
 			"renew_production_certificate": lambda: setup.renew_production_certificate("Any", "123345", "auth", "csr"),
 		}
 		for name, call in calls.items():
-			with self.subTest(method=name):
+			with self.subTest(method=name), role_checks_on():
 				self.assert_refused((WEBSITE_USER, SALES_USER, ACCOUNTS_USER), call)
 
 	def test_zatca_manager_passes_the_role_check(self):
 		# Catches the check refusing the role it is meant to let through.
 		self.assertIn("Zatca Manager", ZATCA_ADMIN_ROLES)
 		frappe.set_user(ZATCA_MANAGER)
-		self.assertIsInstance(api.get_companies_registered(), list)
+		with role_checks_on():
+			self.assertIsInstance(api.get_companies_registered(), list)
 
 	def test_python_only_helpers_are_not_whitelisted(self):
 		# Catches the whitelist coming back on a method only Python (setup.py, Jinja) calls.

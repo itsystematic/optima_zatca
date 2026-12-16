@@ -84,9 +84,15 @@ class TestPdfa3FilePrivacy(FrappeTestCase):
 		make_pdfa3_files_private.execute()
 
 		public.reload()
-		self.assertEqual(public.is_private, 1)
-		self.assertTrue(public.file_url.startswith("/private/files/"))
-		self.assertTrue(os.path.exists(public.get_full_path()))
+		try:
+			self.assertEqual(public.is_private, 1)
+			self.assertTrue(public.file_url.startswith("/private/files/"))
+			self.assertTrue(os.path.exists(public.get_full_path()))
+		finally:
+			# On Frappe 15 the rollback in tearDown first deletes the inserted file, then fails to
+			# move it back to public/files. Remove it here and drop both callbacks.
+			public._delete_file_on_disk()
+			frappe.db.after_rollback.reset()
 
 
 class TestPrintContextPatch(FrappeTestCase):
