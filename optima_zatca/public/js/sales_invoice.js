@@ -21,11 +21,29 @@ const PREPAYMENT_TYPES = optima_zatca.sales_invoice.prepayment.PREPAYMENT_TYPES;
 const ADJUSTMENT_TYPES = optima_zatca.sales_invoice.prepayment.ADJUSTMENT_TYPES;
 
 
+/** The server refuses to delete the QR image of a submitted invoice, so don't offer it. */
+function hideQrRemoveButton(frm) {
+    if (frm.doc.docstatus !== 1) return;
+    for (const file of frm.get_docinfo()?.attachments || []) {
+        if (file.attached_to_field !== "ksa_einv_qr") continue;
+        $(frm.wrapper)
+            .find(`.attachment-row a[href$="/file/${file.name}"]`)
+            .closest(".attachment-row")
+            .find(".remove-btn")
+            .remove();
+    }
+}
+
+
 // ============================================================================
 // MAIN FORM EVENT HANDLERS
 // ============================================================================
 
 frappe.ui.form.on("Sales Invoice", {
+    setup(frm) {
+        $(frm.wrapper).on("attachments_change", () => hideQrRemoveButton(frm));
+    },
+
     async refresh(frm) {
         frm.trigger("add_zatca_button");
         frm.trigger("add_pdfa3_button");
