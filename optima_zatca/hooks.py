@@ -149,7 +149,8 @@ before_uninstall = "optima_zatca.uninstall.before_uninstall"
 # Override standard doctype classes
 
 override_doctype_class = {
-	"Sales Invoice": "optima_zatca.overrides.sales_invoice.CustomSalesInvoice"
+	"Sales Invoice": "optima_zatca.overrides.sales_invoice.CustomSalesInvoice",
+	"File": "optima_zatca.overrides.file.CustomFile"
 }
 
 # Document Events

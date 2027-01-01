@@ -91,3 +91,14 @@ _is_sent_and_finalized(doc) = sent_to_zatca AND clearance_or_reporting ∈ {CLEA
 Both guards are pure functions taking the doc + the setting value, so they're unit-tested in the
 matrix suite (`events/tests/test_sales_invoice.py`) without a DB. See the app
 [CLAUDE.md](../../CLAUDE.md) "Testing rules" for the two-layer suite that covers this module.
+
+## The QR attachment of a submitted invoice
+
+`overrides/file.py` overrides the **File** class to refuse deleting the `ksa_einv_qr` attachment
+while its invoice is submitted, for every user and every route. A draft's QR, a cancelled
+invoice and its attachments, and the invoice's other files can still be deleted. It is a class
+override, not a `doc_event`, because those run after Frappe's own `File.on_trash`, which deletes
+the image from the disk at once.
+
+The app itself replaces the QR with `frappe.db.delete` (`create_qr_code_for_invoice`), which
+doesn't go through the class.
