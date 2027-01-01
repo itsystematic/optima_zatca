@@ -152,6 +152,11 @@ override_doctype_class = {
 	"Sales Invoice": "optima_zatca.overrides.sales_invoice.CustomSalesInvoice"
 }
 
+# Added to the DocType's own class, so another app can still override File
+extend_doctype_class = {
+	"File": "optima_zatca.overrides.file.QRAttachmentFile"
+}
+
 # Document Events
 # ---------------
 # Hook on document methods and events
